@@ -37,6 +37,7 @@ function render(){
   b.ondragover=e=>{if(drag>=0){e.preventDefault();b.classList.add('drag-over')}};b.ondragleave=()=>b.classList.remove('drag-over');b.ondrop=e=>{e.preventDefault();if(drag>=0&&!busy)move(drag,i);drag=-1;b.classList.remove('drag-over')};
   container.append(b);
  }}else{[...container.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))}
+ $('stage-prev').disabled=busy||selected<=0;$('stage-next').disabled=busy||selected<0||selected>=pages.length-1;$('stage-position').textContent=selected>=0?(selected+1)+' / '+pages.length:'—';$('stage-name').textContent=selected>=0?docs.find(d=>d.id===pages[selected].id).name:'Sayfa inceleme';
  const p=pages[selected],img=$('large');img.hidden=!p;$('preview-empty').hidden=!!p;
  if(p){const d=docs.find(x=>x.id===p.id),key=url(p,'large');if(key!==previewKey){previewKey=key;img.hidden=true;$('preview-empty').hidden=false;$('preview-empty').textContent='Önizleme hazırlanıyor…';img.src=key}else if(!img.complete||!img.naturalWidth){img.hidden=true;$('preview-empty').hidden=false}img.className='rot'+p.rotation;$('preview-title').textContent=d.name;$('preview-sub').textContent='Çıktı sayfası '+(selected+1);$('source-page').textContent=p.page+1;$('angle').textContent=p.rotation+'°'}
  else{$('preview-empty').textContent='Sayfa seçilmedi';$('preview-title').textContent='Önizleme';$('preview-sub').textContent='Bir sayfa seç.';$('source-page').textContent=$('angle').textContent='—'}
@@ -88,3 +89,49 @@ document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey||selected<0)return;
  if(e.target.closest('.tile')&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const step=e.key==='ArrowLeft'?-1:1;const i=Math.max(0,Math.min(pages.length-1,selected+step));if(e.shiftKey){move(selected,i);$('pages').children[selected]?.focus()}else select(i,true)}
 });
+
+function setMode(mode){
+ const focus=mode==='focus';
+ document.querySelector('main').dataset.mode=mode;
+ $('focus-stage').hidden=!focus;
+ $('grid-mode').setAttribute('aria-pressed',String(!focus));$('focus-mode').setAttribute('aria-pressed',String(focus));
+ (focus?$('stage-viewport'):$('preview-home')).append($('preview'));
+ $('density').disabled=focus;
+ if(focus&&selected>=0){const strip=$('pages'),tile=strip.children[selected];if(tile){const a=strip.getBoundingClientRect(),b=tile.getBoundingClientRect();if(b.left<a.left)strip.scrollLeft+=b.left-a.left;else if(b.right>a.right)strip.scrollLeft+=b.right-a.right}}
+}
+$('grid-mode').onclick=()=>setMode('grid');
+$('focus-mode').onclick=()=>setMode('focus');
+$('stage-prev').onclick=()=>modify(()=>select(selected-1));
+$('stage-next').onclick=()=>modify(()=>select(selected+1));
+$('stage-zoom').onchange=()=>{$('stage-viewport').dataset.zoom=$('stage-zoom').value;$('stage-viewport').scrollTop=0;$('stage-viewport').scrollLeft=0};
+const palette=[
+ ['PDF ekle','Kaynak dosya','add','＋'],['PDF oluştur','Çıktıyı indir','export','↓'],
+ ['Sayfayı döndür','90 derece','rotate','↻'],['Sayfayı çoğalt','Kopya oluştur','duplicate','⊕'],
+ ['Sayfayı çıkar','Çıktıdan kaldır','remove','−'],['Geri al','Ctrl / ⌘ Z','undo','↶'],
+ ['Yinele','Ctrl / ⌘ Shift Z','redo','↷'],['Odak görünümü','Büyük sayfa ve film şeridi','focus-mode','▯'],
+ ['Sayfa düzeni','Tüm çıktı sayfalarını gör','grid-mode','▦'],['Temayı değiştir','Açık / koyu','theme','◐'],
+ ['Büyük incele','Seçili sayfayı aç','inspect','□']
+];
+let commandIndex=0,matching=[];
+function drawCommands(reset=false){
+ const q=$('command-query').value.trim().toLocaleLowerCase('tr');
+ matching=palette.filter(([title,detail,id])=>!$(id).disabled&&(title+' '+detail).toLocaleLowerCase('tr').includes(q));
+ if(reset)commandIndex=0;commandIndex=Math.max(0,Math.min(commandIndex,matching.length-1));
+ $('command-list').replaceChildren();
+ for(let i=0;i<matching.length;i++){
+  const [title,detail,id,mark]=matching[i],b=el('button',undefined,'command-row');
+  b.setAttribute('aria-current',String(i===commandIndex));
+  b.append(el('span',mark,'command-icon'),el('span',title,'command-title'),el('span',detail,'command-detail'));
+  b.onclick=()=>executeCommand(id);$('command-list').append(b);
+ }
+ if(!matching.length)$('command-list').append(el('p','Uygun komut yok.','muted'));
+}
+function executeCommand(id){$('command-dialog').close();$(id).click()}
+function openCommands(){if(busy||document.querySelector('dialog[open]'))return;$('command-query').value='';drawCommands(true);$('command-dialog').showModal();$('command-query').focus()}
+$('commands').onclick=openCommands;$('command-close').onclick=()=>$('command-dialog').close();
+$('command-query').oninput=()=>drawCommands(true);
+$('command-query').onkeydown=e=>{
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();commandIndex+=e.key==='ArrowDown'?1:-1;drawCommands();$('command-list').children[commandIndex]?.scrollIntoView({block:'nearest'})}
+ if(e.key==='Enter'&&matching[commandIndex]){e.preventDefault();executeCommand(matching[commandIndex][2])}
+};
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){e.preventDefault();openCommands()}});

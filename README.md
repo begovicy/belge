@@ -21,6 +21,12 @@ python -m venv .venv
 
 macOS/Linux: yukarıdaki Python komutlarında `.venv/bin/python` kullanın. Kurulum sırasında bağımlılıklar indirilir. Sonrasında uygulama internet bağlantısı gerektirmez. Tarayıcı otomatik açılır; aksi halde terminaldeki 127.0.0.1 adresine gidin. Kapatmak için terminalde Ctrl+C.
 
+## 0.2 / Yeni çalışma alanı
+
+Açık ve koyu görünüm, üç sayfa yoğunluğu, büyük sayfa inceleme penceresi ve kaynak sayfa aralıkları. Örneğin \`3, 1-2, 3\` seçimi üçüncü, birinci, ikinci ve üçüncü sayfayı sırayla ekler. Geri al ve yinele ile son 30 düzenleme arasında ilerleyin. Sayfa kartına odaklanınca sol/sağ oklar seçim, Shift + sol/sağ oklar sıralama yapar. Ctrl/⌘ + Z geri alır; Shift eklenince yineler.
+
+[Koyu görünüm](docs/dark.png) · [Animasyon](docs/demo.gif) · [Video](docs/demo.mp4)
+
 ## Özellikler
 
 - PDF dosyalarının gerçek sayfa önizlemeleri (PDFium).

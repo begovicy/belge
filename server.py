@@ -34,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host")!=self.host():self.obj({"error":"Geçersiz adres."},403);return
         path=urlsplit(self.path).path
-        static={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
+        static={"/":("index.html","text/html; charset=utf-8"),"/app.js":("app.js","text/javascript; charset=utf-8"),"/range.js":("range.js","text/javascript; charset=utf-8"),"/style.css":("style.css","text/css; charset=utf-8")}
         if path in static:
             name,kind=static[path];data=(ROOT/name).read_bytes()
             if path=="/":data=data.replace(b"SESSION_TOKEN",self.server.token.encode())

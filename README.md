@@ -25,7 +25,7 @@ macOS/Linux: yukarıdaki Python komutlarında `.venv/bin/python` kullanın. Kuru
 
 ![Odak görünümü](docs/focus.png)
 
-Belge düzenleme ile büyük sayfa incelemesi arasında tek tuşla geçiş. Odak görünümünde seçili PDF sayfası ana çalışma alanında, çıktı sayfaları yatay film şeridinde görünür. Sığdır, gerçek piksel ve büyütülmüş önizleme seçenekleri vardır; büyütme mevcut raster görüntüyü ölçekler, vektörel yeniden render değildir.
+Belge düzenleme ile büyük sayfa incelemesi arasında tek tuşla geçiş. Odak görünümünde seçili PDF sayfası ana çalışma alanında, çıktı sayfaları yatay film şeridinde görünür. Sığdır, gerçek piksel ve büyütülmüş önizleme seçenekleri vardır; yüksek çözünürlük seçenekleri kaynak PDF sayfasını yeniden render eder (en uzun kenar en fazla 2400 piksel). Bu yine raster önizlemedir, sonsuz vektörel yakınlaştırma değildir.
 
 [Komut merkezi](docs/commands.png): Ctrl/⌘ + K ile kullanılabilir işlemleri ara, ok tuşlarıyla gezin ve Enter ile çalıştır.
 
@@ -65,3 +65,7 @@ python tools/test_browser.py
 ~~~
 
 [Fabricated examples](examples/) can be regenerated with `python tools/generate_examples.py`. Tests cover output ordering, rotations, duplicate pages, rendered thumbnails, invalid plans and inputs, document limits and the real browser workflow. MIT license for the project source; dependencies have their own licenses. No independent security audit.
+
+### 0.4 / Ayrıntılı önizleme
+
+PDFium ile orijinal sayfadan en fazla 2400 piksellik ayrıntı önizlemesi oluşturulur. Son kullanılan PNG önizlemelerinin bellekte tutulması 24 MiB ve 256 öğe ile sınırlıdır; oturum temizlenince önizlemeler de temizlenir. PDF ayrıştırma ve render işlemleri sandbox içinde çalışmaz.

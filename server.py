@@ -42,8 +42,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/sample/ornek-dosya.pdf","/sample/ornek-ek.pdf"):
             self.send((ROOT/"examples"/path.split("/")[-1]).read_bytes(),"application/pdf");return
         parts=path.split("/")
-        if len(parts)==5 and parts[1]=="preview" and parts[4] in ("small","large"):
-            try:self.send(self.server.workspace.preview(parts[2],int(parts[3]),parts[4]=="large"),"image/png")
+        if len(parts)==5 and parts[1]=="preview" and parts[4] in ("small","large","detail"):
+            try:self.send(self.server.workspace.preview(parts[2],int(parts[3]),parts[4]=="large",parts[4]=="detail"),"image/png")
             except Exception:self.obj({"error":"Sayfa önizlenemedi."},400)
             return
         self.obj({"error":"Bulunamadı."},404)
@@ -67,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path=="/api/list":
                 self.obj([{"id":s.id,"name":s.name,"pages":s.count,"bytes":len(s.raw),"sha256":s.digest} for s in self.server.workspace.docs.values()])
             else:
-                self.server.workspace.docs.clear();self.obj({"ok":True})
+                self.server.workspace.clear();self.obj({"ok":True})
         except (ValueError,KeyError,TypeError) as exc:self.obj({"error":str(exc)[:240]},400)
         except Exception:self.obj({"error":"PDF işlenemedi. Geçerli, standart bir PDF deneyin."},400)
 def main():

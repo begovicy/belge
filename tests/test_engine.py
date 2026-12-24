@@ -24,6 +24,18 @@ class Tests(unittest.TestCase):
         img=Image.open(BytesIO(self.w.preview(self.x["id"],0)))
         self.assertEqual(max(img.size),360)
         self.assertGreater(len(img.getcolors(1000000)),8)
+    def test_detail_render_and_bounded_cache(self):
+        low=self.w.preview(self.x["id"],0,True)
+        hi=self.w.preview(self.x["id"],0,False,True)
+        with Image.open(BytesIO(low)) as a,Image.open(BytesIO(hi)) as b:
+            self.assertEqual(max(a.size),1200)
+            self.assertEqual(max(b.size),2400)
+        self.assertIs(hi,self.w.preview(self.x["id"],0,False,True))
+        self.assertLessEqual(self.w.cache_bytes,24*1024**2)
+        self.w.clear()
+        self.assertFalse(self.w.docs)
+        self.assertFalse(self.w.preview_cache)
+        self.assertEqual(self.w.cache_bytes,0)
     def test_invalid_plan(self):
         for plan in ([],[{"id":self.x["id"],"page":3,"rotation":0}],[{"id":"unknown","page":0,"rotation":0}],[{"id":self.x["id"],"page":True,"rotation":0}],[{"id":self.x["id"],"page":0,"rotation":45}]):
             with self.assertRaises(ValueError):self.w.export(plan)

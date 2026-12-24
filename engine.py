@@ -1,6 +1,7 @@
 """Local, bounded PDF assembly and thumbnail rendering."""
 from dataclasses import dataclass
 from contextlib import closing
+from collections import OrderedDict
 from io import BytesIO
 import hashlib
 import math
@@ -25,6 +26,10 @@ class Source:
 class Workspace:
     def __init__(self):
         self.docs={}
+        self.preview_cache=OrderedDict()
+        self.cache_bytes=0
+    def clear(self):
+        self.docs.clear();self.preview_cache.clear();self.cache_bytes=0
     def add(self,raw,name):
         if len(self.docs)>=MAX_DOCS or not 1<=len(raw)<=MAX_FILE or len(raw)+sum(len(s.raw) for s in self.docs.values())>MAX_TOTAL:
             raise ValueError("Dosya veya çalışma alanı boyut sınırı aşıldı.")
@@ -43,18 +48,27 @@ class Workspace:
         source=Source(secrets.token_hex(16),name,raw,n,hashlib.sha256(raw).hexdigest())
         self.docs[source.id]=source
         return {"id":source.id,"name":name,"pages":n,"bytes":len(raw),"sha256":source.digest}
-    def preview(self,id,index,large=False):
+    def preview(self,id,index,large=False,detail=False):
         src=self.docs[id]
         if not 0<=index<src.count:raise ValueError("Geçersiz sayfa.")
+        target=2400 if detail else 1200 if large else 360
+        key=(id,index,target)
+        if key in self.preview_cache:
+            self.preview_cache.move_to_end(key);return self.preview_cache[key]
         with pdfium.PdfDocument(src.raw) as doc:
             with closing(doc[index]) as page:
                 w,h=page.get_size()
                 if not all(math.isfinite(v) and 0<v<=14400 for v in (w,h)):raise ValueError("Sayfa boyutu desteklenmiyor.")
-                scale=min((1200 if large else 360)/max(w,h),2.5)
+                scale=min(target/max(w,h),5.0 if detail else 2.5)
                 with closing(page.render(scale=scale,draw_annots=False)) as bmp:
                     im=bmp.to_pil().convert("RGB")
                     out=BytesIO();im.save(out,format="PNG")
-                    return out.getvalue()
+                    data=out.getvalue()
+                    if len(data)<=24*1024**2:
+                        self.preview_cache[key]=data;self.cache_bytes+=len(data)
+                        while self.cache_bytes>24*1024**2 or len(self.preview_cache)>256:
+                            _,old=self.preview_cache.popitem(last=False);self.cache_bytes-=len(old)
+                    return data
     def export(self,plan):
         if not isinstance(plan,list) or not 1<=len(plan)<=MAX_PAGES:raise ValueError("1–200 çıktı sayfası gerekli.")
         readers={};writer=PdfWriter()

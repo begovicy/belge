@@ -69,3 +69,9 @@ python tools/test_browser.py
 ### 0.4 / Ayrıntılı önizleme
 
 PDFium ile orijinal sayfadan en fazla 2400 piksellik ayrıntı önizlemesi oluşturulur. Son kullanılan PNG önizlemelerinin bellekte tutulması 24 MiB ve 256 öğe ile sınırlıdır; oturum temizlenince önizlemeler de temizlenir. PDF ayrıştırma ve render işlemleri sandbox içinde çalışmaz.
+
+### Toplu sayfa işlemleri ve çıktı kontrolü
+
+Çıktı sırasındaki sayfa numaralarını kullanarak birden fazla sayfayı döndür, çıkar veya yalnız seçilenleri belirttiğin sırayla tut. Tut işlemindeki tekrarlar kopya oluşturur; diğer işlemler her sayfayı bir kez işler. Tek geri alma adımıyla toplu işlem geri döndürülebilir. Çıktı kontrolü, kullanılan kaynakları, tekrar eden kaynak sayfalarını ve ek döndürmeleri listeler. Bu bir PDF güvenlik denetimi değildir.
+
+[Çıktı kontrolü ekranı](docs/output-review.png)

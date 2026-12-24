@@ -13,5 +13,16 @@ function parse(text,total,remaining){
  }
  return out;
 }
-const api={parse};if(typeof module==='object'&&module.exports)module.exports=api;else root.BelgeRange=api;
+function editOutput(pages,text,action){
+ if(!Array.isArray(pages)||!['rotate','remove','keep'].includes(action))throw Error('Geçersiz toplu işlem.');
+ const indices=parse(text,pages.length,200),set=new Set(indices);
+ if(action==='keep')return indices.map(i=>({...pages[i]}));
+ if(action==='remove')return pages.filter((_,i)=>!set.has(i));
+ return pages.map((p,i)=>set.has(i)?{...p,rotation:(p.rotation+90)%360}:p);
+}
+function review(pages){
+ const sources=new Set(pages.map(p=>p.id)),unique=new Set(pages.map(p=>JSON.stringify([p.id,p.page])));
+ return {pages:pages.length,sources:sources.size,duplicates:pages.length-unique.size,rotated:pages.filter(p=>p.rotation!==0).length};
+}
+const api={parse,editOutput,review};if(typeof module==='object'&&module.exports)module.exports=api;else root.BelgeRange=api;
 })(globalThis);

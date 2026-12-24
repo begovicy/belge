@@ -18,6 +18,7 @@ function select(i,focus=false){selected=i;render();if(focus)$('pages').children[
 function render(){
  $('count').textContent=pages.length;$('selection').textContent=selected>=0?'Sayfa '+(selected+1)+' / '+pages.length:'Sayfa seçilmedi';
  $('empty').hidden=pages.length>0;
+ $('batch').disabled=$('review').disabled=busy||!pages.length;
  $('export').disabled=busy||!pages.length;$('clear').disabled=busy;$('add').disabled=busy;$('empty-add').disabled=busy;$('sample').disabled=busy;
  $('undo').disabled=busy||!history.length;$('redo').disabled=busy||!future.length;$('prev-page').disabled=busy||selected<=0;$('next-page').disabled=busy||selected<0||selected>=pages.length-1;$('inspect').disabled=busy||selected<0;$('source-stats').textContent=docs.length+' kaynak · '+docs.reduce((n,d)=>n+d.pages,0)+' kaynak sayfa';
  for(const id of ['rotate','remove','duplicate'])$(id).disabled=busy||selected<0||(id==='duplicate'&&pages.length>=200);
@@ -62,6 +63,22 @@ operation(async()=>{const r=await api('/api/list');docs=await r.json();pages=doc
 $('large').onload=()=>{if(pages[selected]&&$('large').getAttribute('src')===url(pages[selected],previewSize())){$('large').hidden=false;$('preview-empty').hidden=true}};
 $('large').onerror=()=>{$('large').hidden=true;$('preview-empty').hidden=false;$('preview-empty').textContent='Önizleme alınamadı.'};
 
+$('batch').onclick=()=>{if(busy||!pages.length)return;$('batch-range').value=String(selected+1);$('batch-status').textContent='';$('batch-dialog').showModal();$('batch-range').focus()};
+$('batch-close').onclick=()=>$('batch-dialog').close();
+$('batch-apply').onclick=()=>{try{
+ if(busy)return;
+ const next=BelgeRange.editOutput(pages,$('batch-range').value,$('batch-action').value);
+ set(next,0);$('batch-dialog').close();status('Toplu işlem uygulandı. Geri alınabilir.');
+ }catch(e){$('batch-status').textContent=e.message}};
+$('review').onclick=()=>{if(busy||!pages.length)return;
+ const r=BelgeRange.review(pages);
+ for(const k of ['pages','sources','duplicates','rotated'])$('review-'+k).textContent=r[k];
+ $('review-list').replaceChildren();
+ for(const p of pages){const d=docs.find(x=>x.id===p.id);$('review-list').append(el('li',d.name+' · '+(p.page+1)+'. kaynak sayfa · +'+p.rotation+'°'))}
+ $('review-dialog').showModal();
+};
+$('review-close').onclick=()=>$('review-dialog').close();
+$('review-export').onclick=()=>{$('review-dialog').close();$('export').click()};
 let rangeSource=null;
 function openRange(d){rangeSource=d;$('range-source').textContent=d.name+' · '+d.pages+' sayfa';$('range-input').value='1-'+d.pages;$('range-status').textContent='';$('range-dialog').showModal();$('range-input').focus()}
 $('range-close').onclick=()=>$('range-dialog').close();

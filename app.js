@@ -73,6 +73,22 @@ $('batch-apply').onclick=()=>{try{
 $('review').onclick=()=>{if(busy||!pages.length)return;
  const r=BelgeRange.review(pages);
  for(const k of ['pages','sources','duplicates','rotated'])$('review-'+k).textContent=r[k];
+ $('coverage-map').replaceChildren();
+ for(const c of BelgeRange.coverage(docs,pages)){
+  const d=docs.find(d=>d.id===c.id),block=el('div',undefined,'coverage-source'),heading=el('div',undefined,'coverage-heading');
+  heading.append(el('strong',d.name),el('small',c.used+' / '+c.total+' dahil'));
+  block.append(heading);
+  const grid=el('div',undefined,'coverage-grid'),missing=new Set(c.missing),repeated=new Map(c.repeated.map(r=>[r.page,r.count]));
+  for(let i=1;i<=c.total;i++){
+   const count=repeated.get(i)||1,unused=missing.has(i);
+   const cell=el('button',String(i),unused?'coverage-missing':count>1?'coverage-repeat':'coverage-used');
+   cell.type='button';cell.disabled=unused;
+   cell.setAttribute('aria-label',d.name+' / '+i+' / '+(unused?'Haric':count+' kopya'));
+   if(!unused)cell.onclick=()=>{$('review-dialog').close();select(pages.findIndex(p=>p.id===c.id&&p.page===i-1),true)};
+   grid.append(cell);
+  }
+  block.append(grid);$('coverage-map').append(block);
+ }
  $('review-list').replaceChildren();
  for(const p of pages){const d=docs.find(x=>x.id===p.id);$('review-list').append(el('li',d.name+' · '+(p.page+1)+'. kaynak sayfa · +'+p.rotation+'°'))}
  $('review-dialog').showModal();

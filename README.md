@@ -75,3 +75,7 @@ PDFium ile orijinal sayfadan en fazla 2400 piksellik ayrıntı önizlemesi oluş
 Çıktı sırasındaki sayfa numaralarını kullanarak birden fazla sayfayı döndür, çıkar veya yalnız seçilenleri belirttiğin sırayla tut. Tut işlemindeki tekrarlar kopya oluşturur; diğer işlemler her sayfayı bir kez işler. Tek geri alma adımıyla toplu işlem geri döndürülebilir. Çıktı kontrolü, kullanılan kaynakları, tekrar eden kaynak sayfalarını ve ek döndürmeleri listeler. Bu bir PDF güvenlik denetimi değildir.
 
 [Çıktı kontrolü ekranı](docs/output-review.png)
+
+### Source coverage inspection
+
+The output review shows a per-source page coverage map. Included, repeated and omitted pages are distinguished; selecting an included page jumps to its first output position. The map describes the assembly plan, not a content or security audit. [Real browser screenshot](docs/source-coverage.png).

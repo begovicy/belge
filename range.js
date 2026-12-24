@@ -24,5 +24,21 @@ function review(pages){
  const sources=new Set(pages.map(p=>p.id)),unique=new Set(pages.map(p=>JSON.stringify([p.id,p.page])));
  return {pages:pages.length,sources:sources.size,duplicates:pages.length-unique.size,rotated:pages.filter(p=>p.rotation!==0).length};
 }
-const api={parse,editOutput,review};if(typeof module==='object'&&module.exports)module.exports=api;else root.BelgeRange=api;
+function coverage(docs,pages){
+ const usage=new Map(docs.map(d=>[d.id,new Map()]));
+ for(const p of pages){
+  const counts=usage.get(p.id);
+  if(!counts)throw Error('Unknown source');
+  counts.set(p.page,(counts.get(p.page)||0)+1);
+ }
+ return docs.map(d=>{
+  const counts=usage.get(d.id),missing=[],repeated=[];
+  for(let i=0;i<d.pages;i++){
+   if(!counts.has(i))missing.push(i+1);
+   else if(counts.get(i)>1)repeated.push({page:i+1,count:counts.get(i)});
+  }
+  return {id:d.id,total:d.pages,used:counts.size,missing,repeated};
+ });
+}
+const api={parse,editOutput,review,coverage};if(typeof module==='object'&&module.exports)module.exports=api;else root.BelgeRange=api;
 })(globalThis);

@@ -1,0 +1,60 @@
+'use strict';
+const $=id=>document.getElementById(id),token=document.querySelector('meta[name=session]').content;
+let docs=[],pages=[],selected=-1,history=[],busy=false,drag=-1,previewKey='',lastPages=null,lastBusy=null;
+function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function url(p,size='small'){return '/preview/'+p.id+'/'+p.page+'/'+size}
+async function api(path,body='',headers={}){
+ const r=await fetch(path,{method:'POST',headers:{'X-Belge-Token':token,...headers},body});
+ if(!r.ok){let message='İşlem başarısız.';try{message=(await r.json()).error||message}catch{}throw Error(message)}
+ return r;
+}
+function remember(){history.push({pages:pages.slice(),selected});if(history.length>30)history.shift()}
+function set(next,index){remember();pages=next;selected=pages.length?Math.max(0,Math.min(index,pages.length-1)):-1;render()}
+function modify(fn){if(busy||selected<0)return;fn()}
+function move(from,to){if(from===to||from<0||to<0||from>=pages.length||to>=pages.length)return;const next=pages.slice();next.splice(to,0,next.splice(from,1)[0]);set(next,to)}
+function select(i,focus=false){selected=i;render();if(focus)$('pages').children[i]?.focus({preventScroll:true})}
+function render(){
+ $('count').textContent=pages.length;$('selection').textContent=selected>=0?'Sayfa '+(selected+1)+' / '+pages.length:'Sayfa seçilmedi';
+ $('empty').hidden=pages.length>0;
+ $('export').disabled=busy||!pages.length;$('clear').disabled=busy;$('add').disabled=busy;$('empty-add').disabled=busy;$('sample').disabled=busy;
+ $('undo').disabled=busy||!history.length;
+ for(const id of ['rotate','remove','duplicate'])$(id).disabled=busy||selected<0||(id==='duplicate'&&pages.length>=200);
+ $('left').disabled=busy||selected<=0;$('right').disabled=busy||selected<0||selected===pages.length-1;
+ $('sources').replaceChildren();
+ for(const d of docs){
+  const card=el('div',undefined,'source');card.append(el('b',d.name),el('small',d.pages+' sayfa · '+(d.bytes/1024).toFixed(1)+' KiB'));
+  const b=el('button','Tüm sayfaları ekle');b.disabled=busy||pages.length+d.pages>200;b.onclick=()=>append(d);card.append(b);$('sources').append(card);
+ }
+ // Reuse already-rendered thumbnail DOM on selection only where possible.
+ const container=$('pages');if(lastPages!==pages||lastBusy!==busy){lastPages=pages;lastBusy=busy;container.replaceChildren();
+ for(let i=0;i<pages.length;i++){
+  const p=pages[i],d=docs.find(x=>x.id===p.id),b=el('button',undefined,'tile');b.type='button';b.draggable=!busy;b.setAttribute('aria-pressed',String(i===selected));b.setAttribute('aria-label','Çıktı sayfası '+(i+1)+', '+d.name+', kaynak '+(p.page+1));
+  const t=el('span',undefined,'thumb'),img=el('img');img.alt='';img.loading='lazy';img.src=url(p);img.className='rot'+p.rotation;t.append(img);
+  const meta=el('span',undefined,'tile-meta');meta.append(el('span',(i+1).toString().padStart(2,'0')),el('span',(p.page+1)+'. sayfa'));b.append(t,el('span',d.name,'tile-name'),meta);
+  b.onclick=()=>{if(!busy)select(i,true)};
+  b.ondragstart=e=>{drag=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','belge-page')};b.ondragend=()=>{drag=-1;b.classList.remove('drag-over')};
+  b.ondragover=e=>{if(drag>=0){e.preventDefault();b.classList.add('drag-over')}};b.ondragleave=()=>b.classList.remove('drag-over');b.ondrop=e=>{e.preventDefault();if(drag>=0&&!busy)move(drag,i);drag=-1;b.classList.remove('drag-over')};
+  container.append(b);
+ }}else{[...container.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)))}
+ const p=pages[selected],img=$('large');img.hidden=!p;$('preview-empty').hidden=!!p;
+ if(p){const d=docs.find(x=>x.id===p.id),key=url(p,'large');if(key!==previewKey){previewKey=key;img.hidden=true;$('preview-empty').hidden=false;$('preview-empty').textContent='Önizleme hazırlanıyor…';img.src=key}else if(!img.complete||!img.naturalWidth){img.hidden=true;$('preview-empty').hidden=false}img.className='rot'+p.rotation;$('preview-title').textContent=d.name;$('preview-sub').textContent='Çıktı sayfası '+(selected+1);$('source-page').textContent=p.page+1;$('angle').textContent=p.rotation+'°'}
+ else{$('preview-empty').textContent='Sayfa seçilmedi';$('preview-title').textContent='Önizleme';$('preview-sub').textContent='Bir sayfa seç.';$('source-page').textContent=$('angle').textContent='—'}
+}
+function append(d){if(pages.length+d.pages>200)throw Error('Çıktı en fazla 200 sayfa.');set([...pages,...Array.from({length:d.pages},(_,i)=>({id:d.id,page:i,rotation:0}))],pages.length)}
+async function operation(fn){if(busy)return;busy=true;render();try{await fn()}catch(e){status(e.message,true)}finally{busy=false;render()}}
+async function upload(file,name){const d=await (await api('/api/add',file,{'Content-Type':'application/pdf','X-Belge-Name':encodeURIComponent(name)})).json();docs.push(d);if(pages.length+d.pages<=200)append(d);status(d.name+' eklendi.')}
+$('add').onclick=$('empty-add').onclick=()=>$('files').click();
+$('files').onchange=()=>{const files=[...$('files').files];$('files').value='';operation(async()=>{for(const f of files){if(f.size>32*1024*1024)throw Error('Dosya en fazla 32 MiB.');await upload(f,f.name)}})};
+$('left').onclick=()=>modify(()=>move(selected,selected-1));$('right').onclick=()=>modify(()=>move(selected,selected+1));
+$('rotate').onclick=()=>modify(()=>set(pages.map((p,i)=>i===selected?{...p,rotation:(p.rotation+90)%360}:p),selected));
+$('duplicate').onclick=()=>modify(()=>{if(pages.length>=200)return;const n=pages.slice();n.splice(selected+1,0,{...pages[selected]});set(n,selected+1)});
+$('remove').onclick=()=>modify(()=>set(pages.filter((_,i)=>i!==selected),selected));
+$('undo').onclick=()=>{if(busy)return;const h=history.pop();if(h){pages=h.pages;selected=h.selected;render()}};
+$('clear').onclick=()=>{if(!confirm('Bu oturumdaki kaynaklar ve düzenleme planı silinsin mi?'))return;operation(async()=>{await api('/api/clear');docs=[];pages=[];history=[];selected=-1;previewKey='';$('large').removeAttribute('src');status('Oturum temizlendi.')})};
+$('export').onclick=()=>operation(async()=>{status('PDF hazırlanıyor…');const res=await api('/api/export',JSON.stringify(pages),{'Content-Type':'application/json'}),blob=await res.blob(),u=URL.createObjectURL(blob),a=el('a');a.href=u;a.download='belge.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);status(pages.length+' sayfalık yeni PDF oluşturuldu.')});
+$('sample').onclick=()=>operation(async()=>{for(const name of ['ornek-dosya.pdf','ornek-ek.pdf']){const r=await fetch('/sample/'+name);if(!r.ok)throw Error('Örnek dosya bulunamadı.');await upload(await r.blob(),name)}status('Kurgusal örnek belgeler açıldı.')});
+operation(async()=>{const r=await api('/api/list');docs=await r.json();pages=docs.flatMap(d=>Array.from({length:d.pages},(_,i)=>({id:d.id,page:i,rotation:0})));selected=pages.length?0:-1;if(docs.length)status('Bellekteki kaynaklar yeniden açıldı. Önceki düzenleme planı yüklenmedi.')});
+
+$('large').onload=()=>{if(pages[selected]&&$('large').getAttribute('src')===url(pages[selected],'large')){$('large').hidden=false;$('preview-empty').hidden=true}};
+$('large').onerror=()=>{$('large').hidden=true;$('preview-empty').hidden=false;$('preview-empty').textContent='Önizleme alınamadı.'};
